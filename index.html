@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+      body {
+        margin: 0;
+      } 
+    </style>
+  </head>
+  <body>
+    <div id="globe"> </div>
+  </body>
+  <script>
+    // globe.gl tries to use some NodeJS globals...
+    window.process = {
+      env: {
+        NODE_ENV: 'production'
+      },
+      browser: true
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl"></script>
+  <script src="main.js"> </script>
+</html>
