@@ -62,7 +62,7 @@
       #search-error { color: #a32121; font: 12px/1.3 sans-serif; }
 
       .country-search button { padding: 6px 10px; }
-      .country.non-sovereign { fill: lightgrey; }
+      .country.grey-fill { fill: lightgrey; }
       .country.selected { fill: lawngreen; }
 
       .controls {
@@ -154,6 +154,19 @@
       const namespace = 'http://www.w3.org/2000/svg';
       const projection = d3.geoOrthographic().rotate([-10, -20]).clipAngle(90);
       const path = d3.geoPath(projection);
+      const greyFillTypes = new Set(['Disputed', 'Indeterminate', 'Dependency']);
+      const countryFiles = { '50m': 'un_countries.json', '110m': 'countries.json' };
+      const unStatusLabels = { member: 'UN member', observer: 'UN observer', none: 'Other' };
+
+      function countryCategory(properties) {
+        return unStatusLabels[properties.UN_STATUS] || properties.TYPE || 'Unknown';
+      }
+
+      function isGreyFill(properties) {
+        return properties.UN_STATUS
+          ? properties.UN_STATUS === 'none'
+          : greyFillTypes.has(properties.TYPE);
+      }
       const shapes = [];
       const countryLayers = {};
       let resolution = '50m';
@@ -239,7 +252,7 @@
         const totals = new Map();
         const found = new Map();
         countryLayers['50m'].shapes.forEach(({ geometry }) => {
-          const type = geometry.properties.TYPE || 'Unknown';
+          const type = countryCategory(geometry.properties);
           totals.set(type, (totals.get(type) || 0) + 1);
         });
         selectedCountries.forEach(({ type }) => {
@@ -346,7 +359,7 @@
         addSelectedCountry(
           countryName,
           country.geometry.properties.SUBREGION,
-          country.geometry.properties.TYPE || 'Unknown'
+          countryCategory(country.geometry.properties)
         );
         countryNameInput.value = '';
         searchError.textContent = '';
@@ -368,15 +381,15 @@
       }, { passive: false });
 
       Promise.all(['50m', '110m'].map(name =>
-        fetch(`./data/${name}/countries.json`).then(response => {
+        fetch(`./data/${name}/${countryFiles[name]}`).then(response => {
           if (!response.ok) throw new Error('Could not load country data');
           return response.json();
         }).then(data => {
           const layer = countryLayers[name];
           data.features.forEach(feature => {
-            const className = feature.properties.TYPE === 'Sovereign country'
-              ? 'country'
-              : 'country non-sovereign';
+            const className = isGreyFill(feature.properties)
+              ? 'country grey-fill'
+              : 'country';
             addShape(className, feature, layer.group, layer.shapes);
           });
           data.features.forEach(feature => {
