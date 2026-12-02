@@ -28,7 +28,7 @@
       }
 
       #globe { display: block; width: 100vw; height: 100vh; }
-      .sphere { fill: blue; stroke: blue; stroke-width: 2; }
+      .sphere { fill: blue; stroke: blue; stroke-width: 4; }
       .graticule { fill: none; stroke: white; stroke-opacity: .12; stroke-width: .7; }
       .country { fill: white; stroke: white; stroke-width: 1; stroke-linejoin: round; }
       .country-name {
@@ -63,7 +63,7 @@
 
       .country-search button { padding: 6px 10px; }
       .country.grey-fill { fill: lightgrey; }
-      .country.selected { fill: lawngreen; }
+      .country.selected { fill: #0e0; }
 
       .controls {
         position: absolute;
@@ -254,7 +254,8 @@
       function setCountryBorders(visible) {
         Object.values(countryLayers).forEach(layer => {
           layer.shapes.forEach(({ element }) => {
-            element.style.stroke = visible ? 'orange' : 'white';
+            element.style.stroke = visible ? 'darkorange' : 'white';
+            element.style.strokeWidth = visible ? '1.5' : '';
           });
         });
       }
