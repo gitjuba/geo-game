@@ -119,6 +119,16 @@
         font-size: 14px;
         white-space: nowrap;
       }
+
+      .controls fieldset {
+        display: flex;
+        gap: 12px;
+        margin: 12px 0 0;
+        padding: 6px 10px 8px;
+        border: 1px solid #c5d1ce;
+      }
+
+      .controls legend { font-size: 14px; }
     </style>
   </head>
   <body>
@@ -126,6 +136,11 @@
     <aside class="controls" aria-label="Globe controls">
       <label><input id="country-borders" type="checkbox" checked> Country borders</label>
       <label><input id="country-names" type="checkbox"> Country names</label>
+      <fieldset>
+        <legend>Language</legend>
+        <label><input type="radio" name="language" value="en" checked> English</label>
+        <label lang="fi"><input type="radio" name="language" value="fi"> Suomi</label>
+      </fieldset>
       <h2>Submitted countries</h2>
       <ul id="country-progress" aria-live="polite"></ul>
       <ul id="submitted-countries" aria-live="polite"></ul>
@@ -175,10 +190,38 @@
       let radius = 1;
       let zoom = 1;
       let drag = null;
+      // Found countries, keyed by the 50m feature's ADM0_A3 code.
       const selectedCountries = new Map();
+      const placeholders = { en: 'e.g. Japan', fi: 'e.g. Japani' };
+      let language = 'en';
+      // ADM0_A3 -> [display name, ...accepted aliases], from data/names_fi.json.
+      let namesFi = {};
 
       function normalizeCountryName(name) {
         return name.trim().toLocaleLowerCase();
+      }
+
+      function acceptedNames(properties) {
+        if (language === 'fi') return namesFi[properties.ADM0_A3] || [];
+        return [properties.NAME, properties.ADMIN].filter(Boolean);
+      }
+
+      function displayName(properties) {
+        const english = properties.NAME || properties.ADMIN || '';
+        if (language === 'fi') return namesFi[properties.ADM0_A3]?.[0] || english;
+        return english;
+      }
+
+      function compareNames(a, b) {
+        return a.localeCompare(b, language, { sensitivity: 'base' });
+      }
+
+      function updateLabels() {
+        Object.values(countryLayers).forEach(layer => {
+          layer.labels.forEach(({ element, properties }) => {
+            element.textContent = displayName(properties);
+          });
+        });
       }
 
       function addShape(className, geometry, parent = svg, collection = shapes) {
@@ -222,9 +265,9 @@
 
       function renderSubmittedCountries() {
         const groups = new Map();
-        selectedCountries.forEach(({ name, subregion }) => {
+        selectedCountries.forEach(({ properties, subregion }) => {
           if (!groups.has(subregion)) groups.set(subregion, []);
-          groups.get(subregion).push(name);
+          groups.get(subregion).push(displayName(properties));
         });
 
         submittedCountriesList.replaceChildren();
@@ -237,7 +280,7 @@
             heading.textContent = subregion;
             const countryList = document.createElement('ul');
             groups.get(subregion)
-              .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+              .sort(compareNames)
               .forEach(name => {
                 const listItem = document.createElement('li');
                 listItem.textContent = name;
@@ -269,17 +312,20 @@
           });
       }
 
-      function addSelectedCountry(name, subregion, type) {
-        const normalizedName = normalizeCountryName(name);
-        if (selectedCountries.has(normalizedName)) return;
+      function addSelectedCountry(properties) {
+        const code = properties.ADM0_A3;
+        if (selectedCountries.has(code)) return;
 
-        selectedCountries.set(normalizedName, { name, subregion, type });
+        selectedCountries.set(code, {
+          properties,
+          subregion: properties.SUBREGION,
+          type: countryCategory(properties)
+        });
         renderSubmittedCountries();
         renderCountryProgress();
         Object.values(countryLayers).forEach(layer => {
           layer.shapes.forEach(({ element, geometry }) => {
-            const countryName = geometry.properties.NAME || geometry.properties.ADMIN;
-            if (normalizeCountryName(countryName) === normalizedName) {
+            if (geometry.properties.ADM0_A3 === code) {
               element.classList.add('selected');
             }
           });
@@ -323,6 +369,19 @@
 
       countryNames.addEventListener('change', render);
 
+      document.querySelectorAll('input[name="language"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+          if (!radio.checked) return;
+          language = radio.value;
+          countryNameInput.placeholder = placeholders[language];
+          searchError.textContent = '';
+          searchError.hidden = true;
+          updateLabels();
+          renderSubmittedCountries();
+          render();
+        });
+      });
+
       document.querySelector('.controls').addEventListener('pointerdown', event => {
         event.stopPropagation();
       });
@@ -338,12 +397,9 @@
       countrySearch.addEventListener('submit', event => {
         event.preventDefault();
         const query = normalizeCountryName(countryNameInput.value);
-        const country = countryLayers['50m'].shapes.find(({ geometry }) => {
-          const properties = geometry.properties;
-          return [properties.NAME, properties.ADMIN]
-            .filter(Boolean)
-            .some(name => normalizeCountryName(name) === query);
-        });
+        const country = countryLayers['50m'].shapes.find(({ geometry }) =>
+          acceptedNames(geometry.properties).some(name => normalizeCountryName(name) === query)
+        );
 
         if (!country) {
           searchError.textContent = 'Country not found. Check the name and try again.';
@@ -351,16 +407,11 @@
           return;
         }
 
-        const countryName = country.geometry.properties.NAME || country.geometry.properties.ADMIN;
-        if (!selectedCountries.has(normalizeCountryName(countryName))) {
+        if (!selectedCountries.has(country.geometry.properties.ADM0_A3)) {
           const [longitude, latitude] = d3.geoCentroid(country.geometry);
           projection.rotate([-longitude, -latitude, 0]);
         }
-        addSelectedCountry(
-          countryName,
-          country.geometry.properties.SUBREGION,
-          countryCategory(country.geometry.properties)
-        );
+        addSelectedCountry(country.geometry.properties);
         countryNameInput.value = '';
         searchError.textContent = '';
         searchError.hidden = true;
@@ -380,28 +431,39 @@
         render();
       }, { passive: false });
 
-      Promise.all(['50m', '110m'].map(name =>
-        fetch(`./data/${name}/${countryFiles[name]}`).then(response => {
-          if (!response.ok) throw new Error('Could not load country data');
+      function fetchJson(url) {
+        return fetch(url).then(response => {
+          if (!response.ok) throw new Error(`Could not load ${url}`);
           return response.json();
-        }).then(data => {
-          const layer = countryLayers[name];
-          data.features.forEach(feature => {
-            const className = isGreyFill(feature.properties)
-              ? 'country grey-fill'
-              : 'country';
-            addShape(className, feature, layer.group, layer.shapes);
-          });
-          data.features.forEach(feature => {
-            const label = document.createElementNS(namespace, 'text');
-            label.setAttribute('class', 'country-name');
-            label.textContent = feature.properties.NAME || feature.properties.ADMIN || '';
-            layer.group.appendChild(label);
-            layer.labels.push({ element: label, position: d3.geoCentroid(feature) });
-          });
-        })
-      ))
+        });
+      }
+
+      Promise.all([
+        fetchJson('./data/names_fi.json').then(data => { namesFi = data; }),
+        ...['50m', '110m'].map(name =>
+          fetchJson(`./data/${name}/${countryFiles[name]}`).then(data => {
+            const layer = countryLayers[name];
+            data.features.forEach(feature => {
+              const className = isGreyFill(feature.properties)
+                ? 'country grey-fill'
+                : 'country';
+              addShape(className, feature, layer.group, layer.shapes);
+            });
+            data.features.forEach(feature => {
+              const label = document.createElementNS(namespace, 'text');
+              label.setAttribute('class', 'country-name');
+              layer.group.appendChild(label);
+              layer.labels.push({
+                element: label,
+                properties: feature.properties,
+                position: d3.geoCentroid(feature)
+              });
+            });
+          })
+        )
+      ])
         .then(() => {
+          updateLabels();
           setCountryBorders(countryBorders.checked);
           renderCountryProgress();
           status.hidden = true;

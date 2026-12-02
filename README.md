@@ -43,4 +43,14 @@ Properties: `ISO_A3`, `ADM0_A3`, `NAME`, `NAME_LONG`, `ADMIN`, `TYPE`,
 and `PARTS` (the Natural Earth features merged into it). Exterior rings are
 clockwise, as d3-geo expects. 110m is not supported: it lacks 29 of the states.
 
+## Finnish country names
+
+Natural Earth has no Finnish names, so `data/names_fi.json` is maintained by
+hand. It maps each feature's `ADM0_A3` code to a list of names: the first is
+shown on the globe and in the found-countries list, and all of them are accepted
+as answers when the Language setting is Suomi (e.g. `"CZE": ["Tšekki", "Tsekki"]`).
+It covers every feature of the 50m UN file plus the five dependencies drawn
+separately in the 110m layer. Answers are compared case-insensitively; ä, ö and
+š are not folded, so add an alias for alternative spellings.
+
 Run the tests with `pipenv run python -m unittest`.
