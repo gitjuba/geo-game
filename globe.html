@@ -169,18 +169,14 @@
       const namespace = 'http://www.w3.org/2000/svg';
       const projection = d3.geoOrthographic().rotate([-10, -20]).clipAngle(90);
       const path = d3.geoPath(projection);
-      const greyFillTypes = new Set(['Disputed', 'Indeterminate', 'Dependency']);
-      const countryFiles = { '50m': 'un_countries.json', '110m': 'countries.json' };
       const unStatusLabels = { member: 'UN member', observer: 'UN observer', none: 'Other' };
 
       function countryCategory(properties) {
-        return unStatusLabels[properties.UN_STATUS] || properties.TYPE || 'Unknown';
+        return unStatusLabels[properties.UN_STATUS] || 'Unknown';
       }
 
       function isGreyFill(properties) {
-        return properties.UN_STATUS
-          ? properties.UN_STATUS === 'none'
-          : greyFillTypes.has(properties.TYPE);
+        return properties.UN_STATUS === 'none';
       }
       const shapes = [];
       const countryLayers = {};
@@ -441,7 +437,7 @@
       Promise.all([
         fetchJson('./data/names_fi.json').then(data => { namesFi = data; }),
         ...['50m', '110m'].map(name =>
-          fetchJson(`./data/${name}/${countryFiles[name]}`).then(data => {
+          fetchJson(`./data/${name}/un_countries.json`).then(data => {
             const layer = countryLayers[name];
             data.features.forEach(feature => {
               const className = isGreyFill(feature.properties)

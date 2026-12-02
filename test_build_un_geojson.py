@@ -52,6 +52,40 @@ class AssignGroupsTests(unittest.TestCase):
         })
 
 
+class RequireAllTests(unittest.TestCase):
+    def setUp(self):
+        self.frame = gpd.GeoDataFrame([
+            row("Israel", "ISR", "ISR", "IS1", "Disputed", box(0, 0, 1, 1)),
+            row("Somaliland", "-99", "SOL", "SOL", "Sovereign country", box(2, 0, 3, 1)),
+        ], crs="EPSG:4326")
+
+    def test_missing_states_rejected_by_default(self):
+        with self.assertRaises(ValueError):
+            builder.build(self.frame)
+
+    def test_missing_states_allowed_when_not_required(self):
+        result = builder.build(self.frame, require_all=False)
+        self.assertEqual(
+            dict(zip(result["ADM0_A3"], result["UN_STATUS"])),
+            {"ISR": "member", "SOL": "none"},
+        )
+
+
+class GlobeLayersTests(unittest.TestCase):
+    """The 50m and 110m files the globe switches between must agree."""
+
+    def test_110m_features_match_50m(self):
+        def load(res):
+            data = json.loads((ROOT / f"data/{res}/un_countries.json").read_text(encoding="utf-8"))
+            return {f["properties"]["ADM0_A3"]: f["properties"]["UN_STATUS"] for f in data["features"]}
+
+        coarse, fine = load("110m"), load("50m")
+        self.assertEqual(len(coarse), 172)
+        for code, status in coarse.items():
+            with self.subTest(code=code):
+                self.assertEqual(fine.get(code), status)
+
+
 @unittest.skipUnless(
     (ROOT / "data/10m/ne_10m_admin_0_countries.shp").exists(),
     "Natural Earth 10m data not present",

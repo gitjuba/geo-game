@@ -19,7 +19,7 @@ class NamesFiTests(unittest.TestCase):
     def setUpClass(cls):
         cls.names = load("data/names_fi.json")
         cls.codes_50m = codes("data/50m/un_countries.json")
-        cls.codes_110m = codes("data/110m/countries.json")
+        cls.codes_110m = codes("data/110m/un_countries.json")
 
     def test_values_are_nonblank_trimmed_name_lists(self):
         for code, names in self.names.items():
