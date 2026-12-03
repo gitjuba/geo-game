@@ -462,18 +462,26 @@
         submittedCountriesList.hidden = !showSubmitted.checked;
       });
 
+      function setLanguage(value) {
+        language = value;
+        countryNameInput.placeholder = placeholders[language];
+        searchError.textContent = '';
+        searchError.hidden = true;
+        updateLabels();
+        renderSubmittedCountries();
+        render();
+      }
+
       document.querySelectorAll('input[name="language"]').forEach(radio => {
         radio.addEventListener('change', () => {
-          if (!radio.checked) return;
-          language = radio.value;
-          countryNameInput.placeholder = placeholders[language];
-          searchError.textContent = '';
-          searchError.hidden = true;
-          updateLabels();
-          renderSubmittedCountries();
-          render();
+          if (radio.checked) setLanguage(radio.value);
         });
       });
+
+      // Browsers restore form state on reload without firing change events,
+      // so sync JS state with the restored controls.
+      setLanguage(document.querySelector('input[name="language"]:checked').value);
+      submittedCountriesList.hidden = !showSubmitted.checked;
 
       document.querySelector('.controls').addEventListener('pointerdown', event => {
         event.stopPropagation();
