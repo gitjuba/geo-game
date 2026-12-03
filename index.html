@@ -31,6 +31,7 @@
       .sphere { fill: blue; stroke: blue; stroke-width: 4; }
       .graticule { fill: none; stroke: white; stroke-opacity: .12; stroke-width: .7; }
       .country { fill: white; stroke: white; stroke-width: 1; stroke-linejoin: round; }
+      .show-borders .country { stroke: darkorange; stroke-width: 1.5; }
       .country-name {
         fill: #233b3a;
         stroke: white;
@@ -63,7 +64,8 @@
 
       .country-search button { padding: 6px 10px; }
       .country.grey-fill { fill: lightgrey; }
-      .country.selected { fill: #0e0; stroke: aqua !important; }
+      /* Same specificity as .show-borders .country, so this later rule wins with borders on too. */
+      .country.selected { fill: #0e0; stroke: aqua; }
 
       .controls {
         position: absolute;
@@ -274,12 +276,7 @@
       }
 
       function setCountryBorders(visible) {
-        Object.values(countryLayers).forEach(layer => {
-          layer.shapes.forEach(({ element }) => {
-            element.style.stroke = visible ? 'darkorange' : 'white';
-            element.style.strokeWidth = visible ? '1.5' : '';
-          });
-        });
+        svg.classList.toggle('show-borders', visible);
       }
 
       function renderSubmittedCountries() {
