@@ -24,6 +24,9 @@ EQUAL_AREA_CRS = "EPSG:6933"
 COPIED_PROPERTIES = (
     "ADM0_A3", "NAME", "NAME_LONG", "ADMIN", "TYPE",
     "CONTINENT", "REGION_UN", "SUBREGION",
+    # Natural Earth's label point for the main feature, e.g. Denmark proper
+    # rather than Denmark + Greenland. Used as the label and pan-to position.
+    "LABEL_X", "LABEL_Y",
 )
 
 

@@ -39,20 +39,26 @@ Land not belonging to any of the 195 (Taiwan, Kosovo, Antarctica, ...) is kept
 as separate features with `UN_STATUS` `none`.
 
 Properties: `ISO_A3`, `ADM0_A3`, `NAME`, `NAME_LONG`, `ADMIN`, `TYPE`,
-`CONTINENT`, `REGION_UN`, `SUBREGION`, `UN_STATUS` (`member`/`observer`/`none`)
-and `PARTS` (the Natural Earth features merged into it). Exterior rings are
+`CONTINENT`, `REGION_UN`, `SUBREGION`, `LABEL_X`, `LABEL_Y`, `UN_STATUS`
+(`member`/`observer`/`none`) and `PARTS` (the Natural Earth features merged into
+it). `LABEL_X`/`LABEL_Y` are Natural Earth's label point (longitude, latitude)
+of the state's own largest feature, so Denmark's is in Denmark proper, not on
+Greenland. The globe uses it to place the country name and as the point a found
+country is turned to. Exterior rings are
 clockwise, as d3-geo expects. 110m lacks 29 of the small states, so its file
 has the other 166; the globe draws it while panning and zooming, and its
 features share `ADM0_A3` and `UN_STATUS` with the 50m file so both layers are
 coloured alike.
 
-## Finnish country names
+## Country names
 
-Natural Earth has no Finnish names, so `data/names_fi.json` is maintained by
-hand. It maps each feature's `ADM0_A3` code to a list of names: the first is
-shown on the globe and in the found-countries list, and all of them are accepted
-as answers when the Language setting is Suomi (e.g. `"CZE": ["Tšekki", "Tsekki"]`).
-It covers every feature of the 50m UN file. Answers are compared case-insensitively; ä, ö and
-š are not folded, so add an alias for alternative spellings.
+`data/names_en.json` (English) and `data/names_fi.json` (Suomi) are maintained
+by hand. Each maps every feature's `ADM0_A3` code to a list of names: the first
+is shown on the globe and in the found-countries list, and all of them are
+accepted as answers when that language is selected (e.g. `"CZE": ["Tšekki",
+"Tsekki"]`). Both cover every feature of the 50m UN file. The English names
+were initially taken from Natural Earth's `NAME` and `ADMIN`; Natural Earth has
+no Finnish names. Answers are compared case-insensitively; diacritics such as
+ä, ö, š and ô are not folded, so add an alias for alternative spellings.
 
 Run the tests with `pipenv run python -m unittest`.

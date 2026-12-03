@@ -63,7 +63,7 @@
 
       .country-search button { padding: 6px 10px; }
       .country.grey-fill { fill: lightgrey; }
-      .country.selected { fill: #0e0; }
+      .country.selected { fill: #0e0; stroke: aqua !important; }
 
       .controls {
         position: absolute;
@@ -206,8 +206,8 @@
       const selectedCountries = new Map();
       const placeholders = { en: 'e.g. Japan', fi: 'e.g. Japani' };
       let language = 'en';
-      // ADM0_A3 -> [display name, ...accepted aliases], from data/names_fi.json.
-      let namesFi = {};
+      // Per language: ADM0_A3 -> [display name, ...accepted aliases], from data/names_<language>.json.
+      const countryNamesByLanguage = { en: {}, fi: {} };
       // Timer state: start time (performance.now()) and interval id while running.
       let timerStart = null;
       let timerInterval = null;
@@ -217,18 +217,21 @@
       }
 
       function acceptedNames(properties) {
-        if (language === 'fi') return namesFi[properties.ADM0_A3] || [];
-        return [properties.NAME, properties.ADMIN].filter(Boolean);
+        return countryNamesByLanguage[language][properties.ADM0_A3] || [];
       }
 
       function displayName(properties) {
-        const english = properties.NAME || properties.ADMIN || '';
-        if (language === 'fi') return namesFi[properties.ADM0_A3]?.[0] || english;
-        return english;
+        return acceptedNames(properties)[0] || properties.NAME || properties.ADMIN || '';
       }
 
       function compareNames(a, b) {
         return a.localeCompare(b, language, { sensitivity: 'base' });
+      }
+
+      // Natural Earth's label point: inside the main territory (Denmark proper,
+      // not Greenland), unlike the centroid of all of a state's parts.
+      function labelPosition(properties) {
+        return [properties.LABEL_X, properties.LABEL_Y];
       }
 
       function updateLabels() {
@@ -358,7 +361,7 @@
 
       function addSelectedCountry(properties) {
         const code = properties.ADM0_A3;
-        if (selectedCountries.has(code)) return;
+        if (!isUnState(properties) || selectedCountries.has(code)) return;
 
         selectedCountries.set(code, {
           properties,
@@ -371,6 +374,8 @@
           layer.shapes.forEach(({ element, geometry }) => {
             if (geometry.properties.ADM0_A3 === code) {
               element.classList.add('selected');
+              // Draw above unsubmitted neighbours (so the aqua border shows) but below labels.
+              layer.group.insertBefore(element, layer.labels[0]?.element ?? null);
             }
           });
         });
@@ -456,8 +461,15 @@
           return;
         }
 
+        // Land outside the 195 UN states is not listed, coloured or panned to.
+        if (!isUnState(country.geometry.properties)) {
+          searchError.textContent = `${displayName(country.geometry.properties)} is not a UN member or observer state.`;
+          searchError.hidden = false;
+          return;
+        }
+
         if (!selectedCountries.has(country.geometry.properties.ADM0_A3)) {
-          const [longitude, latitude] = d3.geoCentroid(country.geometry);
+          const [longitude, latitude] = labelPosition(country.geometry.properties);
           projection.rotate([-longitude, -latitude, 0]);
         }
         addSelectedCountry(country.geometry.properties);
@@ -488,7 +500,9 @@
       }
 
       Promise.all([
-        fetchJson('./data/names_fi.json').then(data => { namesFi = data; }),
+        ...Object.keys(countryNamesByLanguage).map(name =>
+          fetchJson(`./data/names_${name}.json`).then(data => { countryNamesByLanguage[name] = data; })
+        ),
         ...['50m', '110m'].map(name =>
           fetchJson(`./data/${name}/un_countries.json`).then(data => {
             const layer = countryLayers[name];
@@ -505,7 +519,7 @@
               layer.labels.push({
                 element: label,
                 properties: feature.properties,
-                position: d3.geoCentroid(feature)
+                position: labelPosition(feature.properties)
               });
             });
           })

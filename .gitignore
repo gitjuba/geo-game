@@ -3,3 +3,4 @@ data/**
 !data/50m/un_countries.json
 !data/110m/un_countries.json
 !data/names_fi.json
+!data/names_en.json
