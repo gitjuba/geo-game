@@ -28,10 +28,10 @@
       }
 
       #globe { display: block; width: 100vw; height: 100vh; }
-      .sphere { fill: blue; stroke: blue; stroke-width: 4; }
+      .sphere { fill: #05b; stroke: #05b; stroke-width: 4; }
       .graticule { fill: none; stroke: white; stroke-opacity: .12; stroke-width: .7; }
       .country { fill: white; stroke: white; stroke-width: 1; stroke-linejoin: round; }
-      .show-borders .country { stroke: darkorange; stroke-width: 1.5; }
+      .show-borders .country { stroke: black; stroke-width: 1.5; }
       .country-name {
         fill: #233b3a;
         stroke: white;
@@ -63,9 +63,9 @@
       #search-error { color: #a32121; font: 12px/1.3 sans-serif; }
 
       .country-search button { padding: 6px 10px; }
-      .country.grey-fill { fill: lightgrey; }
+      .country.grey-fill { fill: #aaa; }
       /* Same specificity as .show-borders .country, so this later rule wins with borders on too. */
-      .country.selected { fill: #0e0; stroke: aqua; }
+      .country.selected { fill: #0e0; stroke: orange; }
 
       .controls {
         position: absolute;
@@ -318,7 +318,7 @@
       function renderCountryProgress() {
         const { found, total } = unStateProgress();
         const item = document.createElement('li');
-        item.textContent = `UN member and observer states: ${found}/${total} found`;
+        item.textContent = `${found}/${total} found`;
         countryProgress.replaceChildren(item);
       }
 
