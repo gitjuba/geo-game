@@ -17,7 +17,9 @@ from un_states import UN_MEMBERS, UN_OBSERVERS, UN_STATES
 
 
 ROOT = Path(__file__).resolve().parent
-RESOLUTIONS = ("10m", "50m")
+RESOLUTIONS = ("10m", "50m", "110m")
+# Resolutions too coarse to contain every UN state (110m lacks 29 small ones).
+PARTIAL_RESOLUTIONS = frozenset({"110m"})
 EQUAL_AREA_CRS = "EPSG:6933"
 COPIED_PROPERTIES = (
     "ADM0_A3", "NAME", "NAME_LONG", "ADMIN", "TYPE",
@@ -50,7 +52,12 @@ def assign_groups(countries: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return countries
 
 
-def build(countries: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+def build(countries: gpd.GeoDataFrame, require_all: bool = True) -> gpd.GeoDataFrame:
+    """Group `countries` into UN states and other land.
+
+    With `require_all` (the default) every one of the 195 UN states must be
+    present; otherwise missing states are allowed but none may appear twice.
+    """
     countries = assign_groups(countries.to_crs("EPSG:4326"))
     countries["_area"] = countries.to_crs(EQUAL_AREA_CRS).area
 
@@ -85,8 +92,10 @@ def build(countries: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     result = result.sort_values(["UN_STATUS", "NAME"], ignore_index=True)
 
     un = result[result["UN_STATUS"] != "none"]
+    if un["ISO_A3"].duplicated().any():
+        raise ValueError(f"duplicate UN states: {sorted(un.loc[un['ISO_A3'].duplicated(), 'ISO_A3'])}")
     missing = UN_STATES - set(un["ISO_A3"])
-    if missing or len(un) != len(UN_STATES) or un["ISO_A3"].duplicated().any():
+    if require_all and missing:
         raise ValueError(f"expected the 195 UN states once each; missing: {sorted(missing)}")
     return result
 
@@ -112,7 +121,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--resolution", choices=(*RESOLUTIONS, "all"), default="all",
-        help="Natural Earth resolution to build (default: all = 10m and 50m)",
+        help="Natural Earth resolution to build (default: all)",
     )
     args = parser.parse_args()
 
@@ -120,7 +129,7 @@ def main() -> None:
     for res in resolutions:
         source = ROOT / f"data/{res}/ne_{res}_admin_0_countries.shp"
         output = ROOT / f"data/{res}/un_countries.json"
-        result = build(gpd.read_file(source))
+        result = build(gpd.read_file(source), require_all=res not in PARTIAL_RESOLUTIONS)
         write_geojson(result, output)
         counts = result["UN_STATUS"].value_counts().to_dict()
         print(f"{res}: wrote {len(result)} features {counts} to {output}")
