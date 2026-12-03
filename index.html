@@ -131,6 +131,7 @@
       }
 
       .controls legend { font-size: 14px; }
+      .controls label:has(input:disabled) { color: #888; }
 
       .timer {
         display: flex;
@@ -149,7 +150,7 @@
     <aside class="controls" aria-label="Globe controls">
       <label><input id="country-borders" type="checkbox" checked> Country borders</label>
       <label><input id="country-names" type="checkbox"> Country names</label>
-      <fieldset>
+      <fieldset id="language-select">
         <legend>Language</legend>
         <label><input type="radio" name="language" value="en" checked> English</label>
         <label lang="fi"><input type="radio" name="language" value="fi"> Suomi</label>
@@ -185,6 +186,7 @@
       const countrySearch = document.querySelector('.country-search');
       const startTimerButton = document.getElementById('start-timer');
       const timerDisplay = document.getElementById('timer-display');
+      const languageSelect = document.getElementById('language-select');
       const namespace = 'http://www.w3.org/2000/svg';
       const projection = d3.geoOrthographic().rotate([-10, -20]).clipAngle(90);
       const path = d3.geoPath(projection);
@@ -333,27 +335,50 @@
         timerDisplay.textContent = formatElapsed(performance.now() - timerStart);
       }
 
+      // Settings that would change the game mid-run are locked while the timer runs.
+      function setTimerRunning(running) {
+        startTimerButton.textContent = running ? 'Stop timer' : 'Start timer';
+        countryBorders.disabled = running;
+        countryNames.disabled = running;
+        languageSelect.disabled = running;
+      }
+
+      function resetCountryProgress() {
+        selectedCountries.clear();
+        Object.values(countryLayers).forEach(layer => {
+          // Restore the original draw order, which addSelectedCountry changes for selected countries.
+          const firstLabel = layer.labels[0]?.element ?? null;
+          layer.shapes.forEach(({ element }) => {
+            element.classList.remove('selected');
+            layer.group.insertBefore(element, firstLabel);
+          });
+        });
+        renderSubmittedCountries();
+        renderCountryProgress();
+      }
+
       function startTimer() {
         if (timerInterval !== null) return;
+        resetCountryProgress();
         timerStart = performance.now();
         timerDisplay.classList.remove('finished');
         updateTimerDisplay();
         timerInterval = setInterval(updateTimerDisplay, 100);
-        startTimerButton.disabled = true;
-        checkAllSubmitted();
+        setTimerRunning(true);
       }
 
-      function stopTimer() {
+      function stopTimer(finished) {
         if (timerInterval === null) return;
         clearInterval(timerInterval);
         timerInterval = null;
         updateTimerDisplay();
-        timerDisplay.classList.add('finished');
+        timerDisplay.classList.toggle('finished', finished);
+        setTimerRunning(false);
       }
 
       function checkAllSubmitted() {
         const { found, total } = unStateProgress();
-        if (total > 0 && found >= total) stopTimer();
+        if (total > 0 && found >= total) stopTimer(true);
       }
 
       function addSelectedCountry(properties) {
@@ -437,6 +462,10 @@
       });
 
       startTimerButton.addEventListener('click', () => {
+        if (timerInterval !== null) {
+          stopTimer(false);
+          return;
+        }
         startTimer();
         countryNameInput.focus();
       });
