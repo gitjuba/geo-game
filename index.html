@@ -358,7 +358,7 @@
 
       function addSelectedCountry(properties) {
         const code = properties.ADM0_A3;
-        if (selectedCountries.has(code)) return;
+        if (!isUnState(properties) || selectedCountries.has(code)) return;
 
         selectedCountries.set(code, {
           properties,
@@ -452,6 +452,13 @@
 
         if (!country) {
           searchError.textContent = 'Country not found. Check the name and try again.';
+          searchError.hidden = false;
+          return;
+        }
+
+        // Land outside the 195 UN states is not listed, coloured or panned to.
+        if (!isUnState(country.geometry.properties)) {
+          searchError.textContent = `${displayName(country.geometry.properties)} is not a UN member or observer state.`;
           searchError.hidden = false;
           return;
         }
