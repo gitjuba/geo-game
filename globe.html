@@ -129,6 +129,17 @@
       }
 
       .controls legend { font-size: 14px; }
+
+      .timer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .timer button { padding: 6px 10px; }
+      #timer-display { font: 16px/1 'Courier New', monospace; font-variant-numeric: tabular-nums; }
+      #timer-display.finished { color: #0a7a0a; font-weight: bold; }
     </style>
   </head>
   <body>
@@ -141,6 +152,10 @@
         <label><input type="radio" name="language" value="en" checked> English</label>
         <label lang="fi"><input type="radio" name="language" value="fi"> Suomi</label>
       </fieldset>
+      <div class="timer">
+        <button id="start-timer" type="button" disabled>Start timer</button>
+        <span id="timer-display" role="timer" aria-live="off">00:00.0</span>
+      </div>
       <h2>Submitted countries</h2>
       <ul id="country-progress" aria-live="polite"></ul>
       <ul id="submitted-countries" aria-live="polite"></ul>
@@ -166,17 +181,18 @@
       const countryNameInput = document.getElementById('country-name');
       const searchError = document.getElementById('search-error');
       const countrySearch = document.querySelector('.country-search');
+      const startTimerButton = document.getElementById('start-timer');
+      const timerDisplay = document.getElementById('timer-display');
       const namespace = 'http://www.w3.org/2000/svg';
       const projection = d3.geoOrthographic().rotate([-10, -20]).clipAngle(90);
       const path = d3.geoPath(projection);
-      const unStatusLabels = { member: 'UN member', observer: 'UN observer', none: 'Other' };
-
-      function countryCategory(properties) {
-        return unStatusLabels[properties.UN_STATUS] || 'Unknown';
-      }
-
       function isGreyFill(properties) {
         return properties.UN_STATUS === 'none';
+      }
+
+      // The 195 UN member and observer states; only these count toward progress and the timer.
+      function isUnState(properties) {
+        return properties.UN_STATUS === 'member' || properties.UN_STATUS === 'observer';
       }
       const shapes = [];
       const countryLayers = {};
@@ -192,6 +208,9 @@
       let language = 'en';
       // ADM0_A3 -> [display name, ...accepted aliases], from data/names_fi.json.
       let namesFi = {};
+      // Timer state: start time (performance.now()) and interval id while running.
+      let timerStart = null;
+      let timerInterval = null;
 
       function normalizeCountryName(name) {
         return name.trim().toLocaleLowerCase();
@@ -288,25 +307,53 @@
           });
       }
 
-      function renderCountryProgress() {
-        const totals = new Map();
-        const found = new Map();
-        countryLayers['50m'].shapes.forEach(({ geometry }) => {
-          const type = countryCategory(geometry.properties);
-          totals.set(type, (totals.get(type) || 0) + 1);
-        });
-        selectedCountries.forEach(({ type }) => {
-          found.set(type, (found.get(type) || 0) + 1);
-        });
+      function unStateProgress() {
+        const total = countryLayers['50m'].shapes
+          .filter(({ geometry }) => isUnState(geometry.properties)).length;
+        const found = [...selectedCountries.values()]
+          .filter(({ properties }) => isUnState(properties)).length;
+        return { found, total };
+      }
 
-        countryProgress.replaceChildren();
-        [...totals.keys()]
-          .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
-          .forEach(type => {
-            const item = document.createElement('li');
-            item.textContent = `${type}: ${found.get(type) || 0}/${totals.get(type)} found`;
-            countryProgress.appendChild(item);
-          });
+      function renderCountryProgress() {
+        const { found, total } = unStateProgress();
+        const item = document.createElement('li');
+        item.textContent = `UN member and observer states: ${found}/${total} found`;
+        countryProgress.replaceChildren(item);
+      }
+
+      function formatElapsed(ms) {
+        const tenths = Math.floor(ms / 100);
+        const minutes = Math.floor(tenths / 600);
+        const seconds = Math.floor(tenths / 10) % 60;
+        return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${tenths % 10}`;
+      }
+
+      function updateTimerDisplay() {
+        timerDisplay.textContent = formatElapsed(performance.now() - timerStart);
+      }
+
+      function startTimer() {
+        if (timerInterval !== null) return;
+        timerStart = performance.now();
+        timerDisplay.classList.remove('finished');
+        updateTimerDisplay();
+        timerInterval = setInterval(updateTimerDisplay, 100);
+        startTimerButton.disabled = true;
+        checkAllSubmitted();
+      }
+
+      function stopTimer() {
+        if (timerInterval === null) return;
+        clearInterval(timerInterval);
+        timerInterval = null;
+        updateTimerDisplay();
+        timerDisplay.classList.add('finished');
+      }
+
+      function checkAllSubmitted() {
+        const { found, total } = unStateProgress();
+        if (total > 0 && found >= total) stopTimer();
       }
 
       function addSelectedCountry(properties) {
@@ -315,11 +362,11 @@
 
         selectedCountries.set(code, {
           properties,
-          subregion: properties.SUBREGION,
-          type: countryCategory(properties)
+          subregion: properties.SUBREGION
         });
         renderSubmittedCountries();
         renderCountryProgress();
+        checkAllSubmitted();
         Object.values(countryLayers).forEach(layer => {
           layer.shapes.forEach(({ element, geometry }) => {
             if (geometry.properties.ADM0_A3 === code) {
@@ -385,6 +432,11 @@
 
       document.querySelector('.controls').addEventListener('wheel', event => {
         event.stopPropagation();
+      });
+
+      startTimerButton.addEventListener('click', () => {
+        startTimer();
+        countryNameInput.focus();
       });
 
       countrySearch.addEventListener('pointerdown', event => {
@@ -463,6 +515,7 @@
           updateLabels();
           setCountryBorders(countryBorders.checked);
           renderCountryProgress();
+          startTimerButton.disabled = false;
           status.hidden = true;
           render();
         })
