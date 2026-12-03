@@ -231,6 +231,12 @@
         return a.localeCompare(b, language, { sensitivity: 'base' });
       }
 
+      // Natural Earth's label point: inside the main territory (Denmark proper,
+      // not Greenland), unlike the centroid of all of a state's parts.
+      function labelPosition(properties) {
+        return [properties.LABEL_X, properties.LABEL_Y];
+      }
+
       function updateLabels() {
         Object.values(countryLayers).forEach(layer => {
           layer.labels.forEach(({ element, properties }) => {
@@ -464,7 +470,7 @@
         }
 
         if (!selectedCountries.has(country.geometry.properties.ADM0_A3)) {
-          const [longitude, latitude] = d3.geoCentroid(country.geometry);
+          const [longitude, latitude] = labelPosition(country.geometry.properties);
           projection.rotate([-longitude, -latitude, 0]);
         }
         addSelectedCountry(country.geometry.properties);
@@ -512,7 +518,7 @@
               layer.labels.push({
                 element: label,
                 properties: feature.properties,
-                position: d3.geoCentroid(feature)
+                position: labelPosition(feature.properties)
               });
             });
           })

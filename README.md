@@ -39,8 +39,12 @@ Land not belonging to any of the 195 (Taiwan, Kosovo, Antarctica, ...) is kept
 as separate features with `UN_STATUS` `none`.
 
 Properties: `ISO_A3`, `ADM0_A3`, `NAME`, `NAME_LONG`, `ADMIN`, `TYPE`,
-`CONTINENT`, `REGION_UN`, `SUBREGION`, `UN_STATUS` (`member`/`observer`/`none`)
-and `PARTS` (the Natural Earth features merged into it). Exterior rings are
+`CONTINENT`, `REGION_UN`, `SUBREGION`, `LABEL_X`, `LABEL_Y`, `UN_STATUS`
+(`member`/`observer`/`none`) and `PARTS` (the Natural Earth features merged into
+it). `LABEL_X`/`LABEL_Y` are Natural Earth's label point (longitude, latitude)
+of the state's own largest feature, so Denmark's is in Denmark proper, not on
+Greenland. The globe uses it to place the country name and as the point a found
+country is turned to. Exterior rings are
 clockwise, as d3-geo expects. 110m lacks 29 of the small states, so its file
 has the other 166; the globe draws it while panning and zooming, and its
 features share `ADM0_A3` and `UN_STATUS` with the 50m file so both layers are

@@ -18,7 +18,9 @@ def row(admin, iso, adm0, sov, type_, geometry):
     return {
         "ADMIN": admin, "NAME": admin, "NAME_LONG": admin, "ISO_A3_EH": iso,
         "ADM0_A3": adm0, "SOV_A3": sov, "TYPE": type_, "CONTINENT": "",
-        "REGION_UN": "", "SUBREGION": "", "geometry": geometry,
+        "REGION_UN": "", "SUBREGION": "",
+        "LABEL_X": geometry.centroid.x, "LABEL_Y": geometry.centroid.y,
+        "geometry": geometry,
     }
 
 
@@ -50,6 +52,17 @@ class AssignGroupsTests(unittest.TestCase):
             "New Caledonia": "FRA", "Clipperton Island": "FRA",
             "South Sudan": "SSD", "Kosovo": "KOS",
         })
+
+
+class LabelPointTests(unittest.TestCase):
+    def test_label_taken_from_main_feature_not_dependency(self):
+        frame = gpd.GeoDataFrame([
+            row("Denmark", "DNK", "DNK", "DN1", "Country", box(8, 54, 13, 58)),
+            row("Greenland", "GRL", "GRL", "DN1", "Dependency", box(-60, 60, -20, 83)),
+        ], crs="EPSG:4326")
+        result = builder.build(frame, require_all=False)
+        self.assertEqual(len(result), 1)
+        self.assertEqual((result.at[0, "LABEL_X"], result.at[0, "LABEL_Y"]), (10.5, 56.0))
 
 
 class RequireAllTests(unittest.TestCase):
@@ -84,6 +97,22 @@ class GlobeLayersTests(unittest.TestCase):
         for code, status in coarse.items():
             with self.subTest(code=code):
                 self.assertEqual(fine.get(code), status)
+
+    def test_label_points_match_and_lie_in_main_territory(self):
+        def load(res):
+            data = json.loads((ROOT / f"data/{res}/un_countries.json").read_text(encoding="utf-8"))
+            return {
+                f["properties"]["ADM0_A3"]: (f["properties"]["LABEL_X"], f["properties"]["LABEL_Y"])
+                for f in data["features"]
+            }
+
+        coarse, fine = load("110m"), load("50m")
+        for code, point in coarse.items():
+            with self.subTest(code=code):
+                self.assertEqual(fine[code], point)
+        # Denmark's label is in Denmark proper, not on Greenland.
+        x, y = fine["DNK"]
+        self.assertTrue(8 < x < 13 and 54 < y < 58, (x, y))
 
 
 @unittest.skipUnless(
