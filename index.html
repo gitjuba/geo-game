@@ -28,7 +28,8 @@
       }
 
       #globe { display: block; width: 100vw; height: 100vh; }
-      .sphere { fill: #05b; stroke: #05b; stroke-width: 4; }
+      .sphere { fill: white; stroke: white; stroke-width: 4; }
+      .show-ocean .sphere { fill: #05b; stroke: #05b; }
       .graticule { fill: none; stroke: white; stroke-opacity: .12; stroke-width: .7; }
       .country { fill: white; stroke: white; stroke-width: 1; stroke-linejoin: round; }
       .show-borders .country { stroke: black; stroke-width: 1.5; }
@@ -63,9 +64,11 @@
       #search-error { color: #a32121; font: 12px/1.3 sans-serif; }
 
       .country-search button { padding: 6px 10px; }
-      .country.grey-fill { fill: #aaa; }
-      /* Same specificity as .show-borders .country, so this later rule wins with borders on too. */
-      .country.selected { fill: #0e0; stroke: orange; }
+      /* Non-UN states are grey only with the ocean shown; otherwise they keep the white .country fill. */
+      .show-ocean .country.grey-fill { fill: #aaa; }
+      /* Borders off: stroke matches the fill. Borders on: the more specific rule adds an orange outline. */
+      .country.selected { fill: #0e0; stroke: #0e0; }
+      .show-borders .country.selected { stroke: orange; }
 
       .controls {
         position: absolute;
@@ -150,6 +153,8 @@
     <aside class="controls" aria-label="Globe controls">
       <label><input id="country-borders" type="checkbox" checked> Country borders</label>
       <label><input id="country-names" type="checkbox"> Country names</label>
+      <label><input id="show-ocean" type="checkbox" checked> Ocean and non-UN states</label>
+      <label><input id="show-submitted" type="checkbox" checked> Submitted countries list</label>
       <fieldset id="language-select">
         <legend>Language</legend>
         <label><input type="radio" name="language" value="en" checked> English</label>
@@ -179,6 +184,8 @@
       const status = document.getElementById('status');
       const countryBorders = document.getElementById('country-borders');
       const countryNames = document.getElementById('country-names');
+      const showOcean = document.getElementById('show-ocean');
+      const showSubmitted = document.getElementById('show-submitted');
       const submittedCountriesList = document.getElementById('submitted-countries');
       const countryProgress = document.getElementById('country-progress');
       const countryNameInput = document.getElementById('country-name');
@@ -281,6 +288,10 @@
         svg.classList.toggle('show-borders', visible);
       }
 
+      function setOceanVisible(visible) {
+        svg.classList.toggle('show-ocean', visible);
+      }
+
       function renderSubmittedCountries() {
         const groups = new Map();
         selectedCountries.forEach(({ properties, subregion }) => {
@@ -335,11 +346,13 @@
         timerDisplay.textContent = formatElapsed(performance.now() - timerStart);
       }
 
-      // Settings that would change the game mid-run are locked while the timer runs.
+      // All settings are locked while the timer runs.
       function setTimerRunning(running) {
         startTimerButton.textContent = running ? 'Stop timer' : 'Start timer';
         countryBorders.disabled = running;
         countryNames.disabled = running;
+        showOcean.disabled = running;
+        showSubmitted.disabled = running;
         languageSelect.disabled = running;
       }
 
@@ -431,6 +444,7 @@
         countryLayers[name] = { group, shapes: [], labels: [] };
       });
       setResolution(resolution);
+      setOceanVisible(showOcean.checked);
       resize();
       window.addEventListener('resize', resize);
 
@@ -439,6 +453,14 @@
       });
 
       countryNames.addEventListener('change', render);
+
+      showOcean.addEventListener('change', () => {
+        setOceanVisible(showOcean.checked);
+      });
+
+      showSubmitted.addEventListener('change', () => {
+        submittedCountriesList.hidden = !showSubmitted.checked;
+      });
 
       document.querySelectorAll('input[name="language"]').forEach(radio => {
         radio.addEventListener('change', () => {
