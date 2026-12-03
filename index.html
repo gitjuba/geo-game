@@ -206,8 +206,8 @@
       const selectedCountries = new Map();
       const placeholders = { en: 'e.g. Japan', fi: 'e.g. Japani' };
       let language = 'en';
-      // ADM0_A3 -> [display name, ...accepted aliases], from data/names_fi.json.
-      let namesFi = {};
+      // Per language: ADM0_A3 -> [display name, ...accepted aliases], from data/names_<language>.json.
+      const countryNamesByLanguage = { en: {}, fi: {} };
       // Timer state: start time (performance.now()) and interval id while running.
       let timerStart = null;
       let timerInterval = null;
@@ -217,14 +217,11 @@
       }
 
       function acceptedNames(properties) {
-        if (language === 'fi') return namesFi[properties.ADM0_A3] || [];
-        return [properties.NAME, properties.ADMIN].filter(Boolean);
+        return countryNamesByLanguage[language][properties.ADM0_A3] || [];
       }
 
       function displayName(properties) {
-        const english = properties.NAME || properties.ADMIN || '';
-        if (language === 'fi') return namesFi[properties.ADM0_A3]?.[0] || english;
-        return english;
+        return acceptedNames(properties)[0] || properties.NAME || properties.ADMIN || '';
       }
 
       function compareNames(a, b) {
@@ -374,11 +371,11 @@
         renderCountryProgress();
         checkAllSubmitted();
         Object.values(countryLayers).forEach(layer => {
-              // Draw above unsubmitted neighbours (so the aqua border shows) but below labels.
-              layer.group.insertBefore(element, layer.labels[0]?.element ?? null);
           layer.shapes.forEach(({ element, geometry }) => {
             if (geometry.properties.ADM0_A3 === code) {
               element.classList.add('selected');
+              // Draw above unsubmitted neighbours (so the aqua border shows) but below labels.
+              layer.group.insertBefore(element, layer.labels[0]?.element ?? null);
             }
           });
         });
@@ -503,7 +500,9 @@
       }
 
       Promise.all([
-        fetchJson('./data/names_fi.json').then(data => { namesFi = data; }),
+        ...Object.keys(countryNamesByLanguage).map(name =>
+          fetchJson(`./data/names_${name}.json`).then(data => { countryNamesByLanguage[name] = data; })
+        ),
         ...['50m', '110m'].map(name =>
           fetchJson(`./data/${name}/un_countries.json`).then(data => {
             const layer = countryLayers[name];

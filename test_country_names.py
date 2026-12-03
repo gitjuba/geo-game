@@ -14,10 +14,14 @@ def codes(path):
     return {f["properties"]["ADM0_A3"] for f in load(path)["features"]}
 
 
-class NamesFiTests(unittest.TestCase):
+class CountryNamesTests:
+    """Checks for data/names_<LANGUAGE>.json; mixed into one TestCase per language."""
+
+    LANGUAGE = None
+
     @classmethod
     def setUpClass(cls):
-        cls.names = load("data/names_fi.json")
+        cls.names = load(f"data/names_{cls.LANGUAGE}.json")
         cls.codes_50m = codes("data/50m/un_countries.json")
         cls.codes_110m = codes("data/110m/un_countries.json")
 
@@ -31,7 +35,7 @@ class NamesFiTests(unittest.TestCase):
                     self.assertTrue(name)
                     self.assertEqual(name, name.strip())
 
-    def test_every_answerable_country_has_a_finnish_name(self):
+    def test_every_answerable_country_has_a_name(self):
         self.assertEqual(self.codes_50m - self.names.keys(), set())
 
     def test_every_key_is_a_known_code(self):
@@ -44,6 +48,14 @@ class NamesFiTests(unittest.TestCase):
                 key = name.casefold()
                 with self.subTest(name=name):
                     self.assertIn(owners.setdefault(key, code), (code,))
+
+
+class EnglishNamesTests(CountryNamesTests, unittest.TestCase):
+    LANGUAGE = "en"
+
+
+class FinnishNamesTests(CountryNamesTests, unittest.TestCase):
+    LANGUAGE = "fi"
 
 
 if __name__ == "__main__":
