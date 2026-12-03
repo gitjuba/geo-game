@@ -50,13 +50,15 @@ has the other 166; the globe draws it while panning and zooming, and its
 features share `ADM0_A3` and `UN_STATUS` with the 50m file so both layers are
 coloured alike.
 
-## Finnish country names
+## Country names
 
-Natural Earth has no Finnish names, so `data/names_fi.json` is maintained by
-hand. It maps each feature's `ADM0_A3` code to a list of names: the first is
-shown on the globe and in the found-countries list, and all of them are accepted
-as answers when the Language setting is Suomi (e.g. `"CZE": ["Tšekki", "Tsekki"]`).
-It covers every feature of the 50m UN file. Answers are compared case-insensitively; ä, ö and
-š are not folded, so add an alias for alternative spellings.
+`data/names_en.json` (English) and `data/names_fi.json` (Suomi) are maintained
+by hand. Each maps every feature's `ADM0_A3` code to a list of names: the first
+is shown on the globe and in the found-countries list, and all of them are
+accepted as answers when that language is selected (e.g. `"CZE": ["Tšekki",
+"Tsekki"]`). Both cover every feature of the 50m UN file. The English names
+were initially taken from Natural Earth's `NAME` and `ADMIN`; Natural Earth has
+no Finnish names. Answers are compared case-insensitively; diacritics such as
+ä, ö, š and ô are not folded, so add an alias for alternative spellings.
 
 Run the tests with `pipenv run python -m unittest`.
