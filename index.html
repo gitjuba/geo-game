@@ -63,7 +63,7 @@
 
       .country-search button { padding: 6px 10px; }
       .country.grey-fill { fill: lightgrey; }
-      .country.selected { fill: #0e0; }
+      .country.selected { fill: #0e0; stroke: aqua !important; }
 
       .controls {
         position: absolute;
@@ -374,6 +374,8 @@
         renderCountryProgress();
         checkAllSubmitted();
         Object.values(countryLayers).forEach(layer => {
+              // Draw above unsubmitted neighbours (so the aqua border shows) but below labels.
+              layer.group.insertBefore(element, layer.labels[0]?.element ?? null);
           layer.shapes.forEach(({ element, geometry }) => {
             if (geometry.properties.ADM0_A3 === code) {
               element.classList.add('selected');
